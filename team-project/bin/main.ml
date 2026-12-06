@@ -5,7 +5,7 @@ module Player = Team_project.Player
 module Ball = Team_project.Ball
 module Collision = Team_project.Collision
 module Game = Team_project.Game
-
+module Ball_control = Team_project.Ball_control
 
 let () = Random.self_init ()
 
@@ -34,6 +34,9 @@ type model = {
   game_phase : phase;
   paused : bool;
   space_down : bool;
+  p1_kick_held : bool;
+  p2_kick_held : bool;
+  ball_control : Ball_control.t;
 }
 
 
@@ -47,6 +50,9 @@ let initial_state = {
  ball = Ball.initial;
  is_rotating = false;
  ball_v = 0.;
+  p1_kick_held = false;
+  p2_kick_held = false;
+  ball_control = Ball_control.initial;
  time_remaining = 60.;
  audio_muted = false;
  game_phase = Main;
@@ -424,7 +430,6 @@ let end_menu computer state = (
 (* Show players and ball with update, this is the new version of the
 Original Scene *)
 
-
 let game_scene computer state = (
  let p1_score = state.p1_score in
  let p2_score = state.p2_score in
@@ -544,35 +549,90 @@ in
    (* Preserve final scores + positions and stop ball rotation animation when match ends *)
    { state with time_remaining = 0.; is_rotating = false }
  else
- let keyboard = computer.keyboard in
- (* X-axis movement. *)
- let p1_direction = direction keyboard.ka keyboard.kd
- in
- let p2_direction = direction keyboard.kleft keyboard.kright
- in
- let p1_x = Player.move_x state.p1_x p1_direction
- in
- let p2_x = Player.move_x state.p2_x p2_direction
- in
+  let keyboard = computer.keyboard in
+  (* Accept uppercase letters when Shift is pressed. *)
+  let letter_pressed key =
+    Set_.mem key keyboard.keys
+    || Set_.mem (String.uppercase_ascii key) keyboard.keys
+  in
+  let reset_pressed =
+    letter_pressed "r" && letter_pressed "e"
+  in
+  (* Horizontal movement. *)
+  let p1_direction =
+    direction (letter_pressed "a") (letter_pressed "d")
+  in
+  let p2_direction =
+    direction keyboard.kleft keyboard.kright
+  in
+  let p1_x = Player.move_x state.p1_x p1_direction in
+  let p2_x = Player.move_x state.p2_x p2_direction in
 
+  (* Jumping. *)
+  let p1_y =
+    Player.update_vertical
+      ~jump_pressed:(letter_pressed "w") state.p1_y
+  in
+  let p2_y =
+    Player.update_vertical
+      ~jump_pressed:keyboard.kup state.p2_y
+  in
+  (* Player-player collisions. *)
+  let p1_x, p2_x =
+    Collision.resolve_players
+      ~p1_x ~p1_y:p1_y.y
+      ~p2_x ~p2_y:p2_y.y
+  in
+  (* Detect new kicking inputs. *)
+  let p1_kick_held = letter_pressed "s" in
+  let p2_kick_held = keyboard.kdown in
 
- (* Jumping *)
- let p1_y = Player.update_vertical ~jump_pressed:keyboard.kw state.p1_y
- in
- let p2_y =Player.update_vertical ~jump_pressed:keyboard.kup state.p2_y
- in
+  let p1_kick =
+    p1_kick_held && not state.p1_kick_held
+  in
+  let p2_kick =
+    p2_kick_held && not state.p2_kick_held
+  in
+
+  (* Ball possession controls. *)
+  let p1_hold = letter_pressed "q" in
+  let p2_hold = Set_.mem "Shift" keyboard.keys in
+
+  (* Player information for the ball control module. *)
+  let p1 : Ball_control.player =
+    {
+      x = p1_x;
+      y = p1_y.y;
+      previous_x = state.p1_x;
+      kick = p1_kick;
+      hold = p1_hold;
+    }
+  in
+  let p2 : Ball_control.player =
+    {
+      x = p2_x;
+      y = p2_y.y;
+      previous_x = state.p2_x;
+      kick = p2_kick;
+      hold = p2_hold;
+    }
+  in
+
+  (* Ball physics, collisions, kicking and possession. *)
+  let ball, ball_control =
+    if reset_pressed then
+      ({ initial_state.ball with vx = 0.; vy = 0. },
+       Ball_control.initial)
+    else
+      Ball_control.update
+        ~p1 ~p2 state.ball_control state.ball
+  in
+
  (* Score *)
  let p1_score = state.p1_score in
  let p2_score = state.p2_score in
 
 
- (* Ball physics. *)
- let ball = Ball.step state.ball in
- (* Player-ball collisions *)
- let ball = do_collision ball p1_x state.p1_x p1_y.y state
- in
- let ball = do_collision ball p2_x state.p2_x p2_y.y state
- in
  let p1_score, p2_score, ball =
  match Game.detect_goal ball with
   | Some Game.Left_goal -> (if not (state.audio_muted) then Audio.play (Audio.powerup));
@@ -585,7 +645,10 @@ in
  let is_rotating = abs_float ball.vy > 0. || abs_float ball.vx > 0.
  in
   let ball_v = Float.sqrt (ball.vx *. ball.vx +. ball.vy *. ball.vy) in
- {state with p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v; time_remaining; game_phase = Playing; paused = state.paused; space_down = keyboard.kspace;}
+ {state with p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v; time_remaining; game_phase = Playing; paused = state.paused; space_down = keyboard.kspace;
+    p1_kick_held;
+    p2_kick_held;
+    ball_control;}
 )
 
 
@@ -660,7 +723,7 @@ let update computer state= (
 )
 
 
-(* This is a 1000 x 1000 canvas so think of this as defining the coordinate system*)
+(*is is a 1000 x 1000 canvas. *)
 let () = Playground_platform.run_app (game scene update initial_state)
 
 
