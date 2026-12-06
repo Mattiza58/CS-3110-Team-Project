@@ -19,6 +19,7 @@ type model = {
   ball : Ball.t;
   is_rotating : bool;
   ball_v : float;
+  time_remaining : float;
 }
 
 let initial_state = {
@@ -31,6 +32,7 @@ let initial_state = {
   ball = Ball.initial;
   is_rotating = false;
   ball_v = 0.;
+  time_remaining = 60.;
 }
 
 let sector color radius degree = (
@@ -268,6 +270,18 @@ let do_collision ball player_x old_x player_y =
   else ball
 
 let update computer state =
+  (* Timer *)
+let updated_time = state.time_remaining -. 1. /. 60. in
+let time_remaining =
+  if updated_time < 0. then
+    0.
+  else
+    updated_time
+in
+  if time_remaining <= 0. then
+    (* Preserve final scores + positions and stop ball rotation animation when match ends *)
+    { state with time_remaining = 0.; is_rotating = false }
+  else
   let keyboard = computer.keyboard in
   (* X-axis movement. *)
   let p1_direction = direction keyboard.ka keyboard.kd
@@ -306,8 +320,9 @@ let update computer state =
   in
   let is_rotating = abs_float ball.vy > 0. || abs_float ball.vx > 0. 
   in 
+  
   let ball_v = Float.sqrt (ball.vx *. ball.vx +. ball.vy *. ball.vy) in 
-  {p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v}
+  {p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v; time_remaining}
 
 (* This is a 1000 x 1000 canvas so think of this as defining the coordinate system*)
 let () = Playground_platform.run_app (game scene update initial_state)
