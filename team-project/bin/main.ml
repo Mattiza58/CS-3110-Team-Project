@@ -226,6 +226,12 @@ let direction left right =
   else if left then Player.Left
   else Player.Right
 
+let format_time remaining =
+  let total_seconds = int_of_float (ceil remaining) in
+  let minutes = total_seconds / 60 in
+  let seconds = total_seconds mod 60 in
+  Printf.sprintf "%d:%02d" minutes seconds
+
 (* Show players and ball with update, this is the new version of the
  Original Scene *)
 
@@ -245,6 +251,9 @@ let scene computer state = (
    lights (-350.) 120.;
    lights (350.) 120.;
    scoreboard p1_score p2_score;
+   words white (format_time state.time_remaining)
+   |> scale 2.
+   |> move 0. 100.;
    back_post;
    rectangle field_color 1000. 100.
    |> move_down 250.;
