@@ -3,6 +3,7 @@ open Playground
 module Player = Team_project.Player
 module Ball = Team_project.Ball
 module Collision = Team_project.Collision
+module Game = Team_project.Game
 
 let () = Random.self_init ()
 
@@ -13,6 +14,8 @@ type model = {
   p2_x : float;
   p1_y : Player.vertical;
   p2_y : Player.vertical;
+  p1_score : int;
+  p2_score : int;
   ball : Ball.t;
   is_rotating : bool;
   ball_v : float;
@@ -23,6 +26,8 @@ let initial_state = {
   p2_x = 250.;
   p1_y = Player.initial_y;
   p2_y = Player.initial_y;
+  p1_score = 0;
+  p2_score = 0;
   ball = Ball.initial;
   is_rotating = false;
   ball_v = 0.;
@@ -263,12 +268,16 @@ let update computer state =
   in
   let p2_x = Player.move_x state.p2_x p2_direction
   in
+
   (* Jumping *)
   let p1_y = Player.update_vertical ~jump_pressed:keyboard.kw state.p1_y
   in
-
   let p2_y =Player.update_vertical ~jump_pressed:keyboard.kup state.p2_y
   in
+  (* Score *)
+  let p1_score = state.p1_score in
+  let p2_score = state.p2_score in
+
   (* Ball physics. *)
   let ball = Ball.step state.ball in
   (* Player-ball collisions *)
@@ -279,7 +288,7 @@ let update computer state =
   let is_rotating = abs_float ball.vy > 0. || abs_float ball.vx > 0. 
   in 
   let ball_v = Float.sqrt (ball.vx *. ball.vx +. ball.vy *. ball.vy) in 
-  {p1_x; p2_x; p1_y; p2_y; ball; is_rotating; ball_v}
+  {p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v}
 
 (* This is a 1000 x 1000 canvas so think of this as defining the coordinate system*)
 let () = Playground_platform.run_app (game scene update initial_state)
