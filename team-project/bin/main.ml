@@ -85,12 +85,20 @@ let lights dx dy= ( group [
  ] |> move dx dy
 )
 
-let scoreboard = ( group [
+let scoreboard p1_score p2_score = ( group [
   rectangle (rgb 45 45 45 ) 325. 180.;
   rectangle (rgb 20 20 20) 60. 100. |> move_left 75.;
   rectangle (rgb 20 20 20) 60. 100. |> move_right 75.;
   words red "RED" |> move (75.) 70. |> scale 2.;
   words blue "BLUE" |> move (-75.) 70. |> scale 2.;
+  (* Convert the integer scores into text for rendering. *)
+  words white (string_of_int p1_score)
+  |> scale 3.
+  |> move_left 75.;
+
+  words white (string_of_int p2_score)
+  |> scale 3.
+  |> move_right 75.;
   ] |> move_up 150.
 )
 
@@ -220,6 +228,8 @@ let direction left right =
  Original Scene *)
 
 let scene computer state = (
+  let p1_score = state.p1_score in
+  let p2_score = state.p2_score in
  [
    rectangle sky_color 1000. 600.;
     cloud (-400.) 180. |> scale 1.3; 
@@ -232,7 +242,7 @@ let scene computer state = (
    |> move_down 178.;
    lights (-350.) 120.;
    lights (350.) 120.;
-   scoreboard;
+   scoreboard p1_score p2_score;
    back_post;
    rectangle field_color 1000. 100.
    |> move_down 250.;
@@ -283,7 +293,16 @@ let update computer state =
   (* Player-ball collisions *)
   let ball = do_collision ball p1_x state.p1_x p1_y.y
   in
-  let ball =do_collision ball p2_x state.p2_x p2_y.y
+  let ball = do_collision ball p2_x state.p2_x p2_y.y
+  in
+  let p1_score, p2_score, ball =
+  match Game.detect_goal ball with
+  | Some Game.Left_goal ->
+      (p1_score, p2_score + 1, Ball.initial)
+  | Some Game.Right_goal ->
+      (p1_score + 1, p2_score, Ball.initial)
+  | None ->
+      (p1_score, p2_score, ball)
   in
   let is_rotating = abs_float ball.vy > 0. || abs_float ball.vx > 0. 
   in 
