@@ -1,2 +1,3 @@
 (library
- (name team_project))
+ (name team_project)
+ (modules player ball collision ball_control))

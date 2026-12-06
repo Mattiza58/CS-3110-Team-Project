@@ -3,6 +3,7 @@ open Playground
 module Player = Team_project.Player
 module Ball = Team_project.Ball
 module Collision = Team_project.Collision
+module Ball_control = Team_project.Ball_control
 
 let () = Random.self_init ()
 
@@ -16,6 +17,9 @@ type model = {
   ball : Ball.t;
   is_rotating : bool;
   ball_v : float;
+  p1_kick_held : bool;
+  p2_kick_held : bool;
+  ball_control : Ball_control.t;
 }
 
 let initial_state = {
@@ -26,6 +30,9 @@ let initial_state = {
   ball = Ball.initial;
   is_rotating = false;
   ball_v = 0.;
+  p1_kick_held = false;
+  p2_kick_held = false;
+  ball_control = Ball_control.initial;
 }
 
 let sector color radius degree = (
@@ -254,36 +261,110 @@ let do_collision ball player_x old_x player_y =
 
 let update computer state =
   let keyboard = computer.keyboard in
-  (* X-axis movement. *)
-  let p1_direction = direction keyboard.ka keyboard.kd
+  (* Accept uppercase letters when Shift is pressed. *)
+  let letter_pressed key =
+    Set_.mem key keyboard.keys
+    || Set_.mem (String.uppercase_ascii key) keyboard.keys
   in
-  let p2_direction = direction keyboard.kleft keyboard.kright
+  let reset_pressed =
+    letter_pressed "r" && letter_pressed "e"
   in
-  let p1_x = Player.move_x state.p1_x p1_direction
+  (* TODO (Austin/Rayhan): Skip gameplay updates when
+     the game is paused or the match has ended. *)
+  (* Horizontal movement. *)
+  let p1_direction =
+    direction (letter_pressed "a") (letter_pressed "d")
   in
-  let p2_x = Player.move_x state.p2_x p2_direction
+  let p2_direction =
+    direction keyboard.kleft keyboard.kright
   in
-  (* Jumping *)
-  let p1_y = Player.update_vertical ~jump_pressed:keyboard.kw state.p1_y
+  let p1_x = Player.move_x state.p1_x p1_direction in
+  let p2_x = Player.move_x state.p2_x p2_direction in
+
+  (* Jumping. *)
+  let p1_y =
+    Player.update_vertical
+      ~jump_pressed:(letter_pressed "w") state.p1_y
+  in
+  let p2_y =
+    Player.update_vertical
+      ~jump_pressed:keyboard.kup state.p2_y
+  in
+  (* Player-player collisions. *)
+  let p1_x, p2_x =
+    Collision.resolve_players
+      ~p1_x ~p1_y:p1_y.y
+      ~p2_x ~p2_y:p2_y.y
+  in
+  (* Detect new kicking inputs. *)
+  let p1_kick_held = letter_pressed "s" in
+  let p2_kick_held = keyboard.kdown in
+
+  let p1_kick =
+    p1_kick_held && not state.p1_kick_held
+  in
+  let p2_kick =
+    p2_kick_held && not state.p2_kick_held
   in
 
-  let p2_y =Player.update_vertical ~jump_pressed:keyboard.kup state.p2_y
-  in
-  (* Ball physics. *)
-  let ball = Ball.step state.ball in
-  (* Player-ball collisions *)
-  let ball = do_collision ball p1_x state.p1_x p1_y.y
-  in
-  let ball =do_collision ball p2_x state.p2_x p2_y.y
-  in
-  let is_rotating = abs_float ball.vy > 0. || abs_float ball.vx > 0. 
-  in 
-  let ball_v = Float.sqrt (ball.vx *. ball.vx +. ball.vy *. ball.vy) in 
-  {p1_x; p2_x; p1_y; p2_y; ball; is_rotating; ball_v}
+  (* Ball possession controls. *)
+  let p1_hold = letter_pressed "q" in
+  let p2_hold = Set_.mem "Shift" keyboard.keys in
 
-(* This is a 1000 x 1000 canvas so think of this as defining the coordinate system*)
+  (* Player information for the ball control module. *)
+  let p1 : Ball_control.player =
+    {
+      x = p1_x;
+      y = p1_y.y;
+      previous_x = state.p1_x;
+      kick = p1_kick;
+      hold = p1_hold;
+    }
+  in
+  let p2 : Ball_control.player =
+    {
+      x = p2_x;
+      y = p2_y.y;
+      previous_x = state.p2_x;
+      kick = p2_kick;
+      hold = p2_hold;
+    }
+  in
+
+  (* Ball physics, collisions, kicking and possession. *)
+  let ball, ball_control =
+    if reset_pressed then
+      ({ initial_state.ball with vx = 0.; vy = 0. },
+       Ball_control.initial)
+    else
+      Ball_control.update
+        ~p1 ~p2 state.ball_control state.ball
+  in
+
+  (* TODO (Austin) (This is OPTIONAL): Maybe add possession indicators and
+     kicking animations if possible? Use Ball_control.owner
+     to determine which player possesses the ball. *)
+
+
+  (* Ball rotation. *)
+  let ball_v = Float.sqrt
+    (ball.vx *. ball.vx +. ball.vy *. ball.vy) in
+  let is_rotating = ball_v > 0.3 in
+  let ball_v = if is_rotating then ball_v else 0. in
+
+  { p1_x;
+    p2_x;
+    p1_y;
+    p2_y;
+    ball;
+    is_rotating;
+    ball_v;
+    p1_kick_held;
+    p2_kick_held;
+    ball_control;}
+
+(* This is a 1000 x 1000 canvas. *)
 let () = Playground_platform.run_app (game scene update initial_state)
-
 (* (0,0) -> Center
 (-500, 500) -> Top Left
 (500, 500) ->  Top Right

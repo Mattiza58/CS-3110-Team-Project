@@ -19,3 +19,24 @@ val step : t -> t
 val kick :
   player_x:float ->
   player_vx:float -> t -> t
+
+(** Applies an active kick away from the player. *)
+val shoot :
+  player_x:float -> default_right:bool -> t -> t
+
+(** Produces a damped rebound after passive player contact. *)
+val rebound :
+  player_x:float ->
+  player_y:float ->
+  player_vx:float ->
+  t -> t
+
+(** Reduces the ball's horizontal and vertical velocities. *)
+val dampen : t -> t
+
+(** Attaches the ball to the specified side of a player. *)
+val attach :
+  player_x:float ->
+  player_y:float ->
+  side:float ->
+  t -> t
