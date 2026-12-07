@@ -594,9 +594,6 @@ in
     p2_kick_held && not state.p2_kick_held
   in
 
-  (* Ball possession controls. *)
-  let p1_hold = letter_pressed "q" in
-  let p2_hold = Set_.mem "Shift" keyboard.keys in
 
   (* Player information for the ball control module. *)
   let p1 : Ball_control.player =
@@ -605,27 +602,25 @@ in
       y = p1_y.y;
       previous_x = state.p1_x;
       kick = p1_kick;
-      hold = p1_hold;
     }
   in
+
   let p2 : Ball_control.player =
     {
       x = p2_x;
       y = p2_y.y;
       previous_x = state.p2_x;
       kick = p2_kick;
-      hold = p2_hold;
     }
   in
+  
 
   (* Ball physics, collisions, kicking and possession. *)
-  let ball, ball_control =
+  let ball =
     if reset_pressed then
-      ({ initial_state.ball with vx = 0.; vy = 0. },
-       Ball_control.initial)
+      { initial_state.ball with vx = 0.; vy = 0. }
     else
-      Ball_control.update
-        ~p1 ~p2 state.ball_control state.ball
+      Ball_control.update ~p1 ~p2 state.ball
   in
 
  (* Score *)
