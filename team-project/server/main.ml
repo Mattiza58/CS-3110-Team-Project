@@ -9,6 +9,8 @@ let asset = function
       Some ("main.js", "text/javascript; charset=utf-8")
   | "/style.css" ->
       Some ("style.css", "text/css; charset=utf-8")
+  | "/music.wav" ->
+    Some ("music.wav", "audio/wav")
   | _ -> None
 
 let reply ?(extra = []) req status content_type text =

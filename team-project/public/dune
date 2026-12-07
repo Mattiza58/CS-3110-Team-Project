@@ -5,5 +5,10 @@
 
 (rule
  (target index.html)
- (deps index.template.html main.js style.css)
+ (deps index.template.html main.js style.css music.wav)
  (action (copy index.template.html %{target})))
+
+(rule
+ (target music.wav)
+ (deps "assets/audio/Waka Waka - Shakira - 8Bit.wav")
+ (action (copy %{deps} %{target})))
