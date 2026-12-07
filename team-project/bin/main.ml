@@ -3,6 +3,7 @@ open Playground
 module Player = Team_project.Player
 module Ball = Team_project.Ball
 module Collision = Team_project.Collision
+module Game = Team_project.Game
 
 let () = Random.self_init ()
 
@@ -13,9 +14,12 @@ type model = {
   p2_x : float;
   p1_y : Player.vertical;
   p2_y : Player.vertical;
+  p1_score : int;
+  p2_score : int;
   ball : Ball.t;
   is_rotating : bool;
   ball_v : float;
+  time_remaining : float;
 }
 
 let initial_state = {
@@ -23,9 +27,12 @@ let initial_state = {
   p2_x = 250.;
   p1_y = Player.initial_y;
   p2_y = Player.initial_y;
+  p1_score = 0;
+  p2_score = 0;
   ball = Ball.initial;
   is_rotating = false;
   ball_v = 0.;
+  time_remaining = 60.;
 }
 
 let sector color radius degree = (
@@ -80,12 +87,20 @@ let lights dx dy= ( group [
  ] |> move dx dy
 )
 
-let scoreboard = ( group [
+let scoreboard p1_score p2_score = ( group [
   rectangle (rgb 45 45 45 ) 325. 180.;
   rectangle (rgb 20 20 20) 60. 100. |> move_left 75.;
   rectangle (rgb 20 20 20) 60. 100. |> move_right 75.;
   words red "RED" |> move (75.) 70. |> scale 2.;
   words blue "BLUE" |> move (-75.) 70. |> scale 2.;
+  (* Convert the integer scores into text for rendering. *)
+  words white (string_of_int p1_score)
+  |> scale 3.
+  |> move_left 75.;
+
+  words white (string_of_int p2_score)
+  |> scale 3.
+  |> move_right 75.;
   ] |> move_up 150.
 )
 
@@ -211,10 +226,18 @@ let direction left right =
   else if left then Player.Left
   else Player.Right
 
+let format_time remaining =
+  let total_seconds = int_of_float (ceil remaining) in
+  let minutes = total_seconds / 60 in
+  let seconds = total_seconds mod 60 in
+  Printf.sprintf "%d:%02d" minutes seconds
+
 (* Show players and ball with update, this is the new version of the
  Original Scene *)
 
 let scene computer state = (
+  let p1_score = state.p1_score in
+  let p2_score = state.p2_score in
  [
    rectangle sky_color 1000. 600.;
     cloud (-400.) 180. |> scale 1.3; 
@@ -227,7 +250,10 @@ let scene computer state = (
    |> move_down 178.;
    lights (-350.) 120.;
    lights (350.) 120.;
-   scoreboard;
+   scoreboard p1_score p2_score;
+   words white (format_time state.time_remaining)
+   |> scale 2.
+   |> move 0. 100.;
    back_post;
    rectangle field_color 1000. 100.
    |> move_down 250.;
@@ -253,6 +279,18 @@ let do_collision ball player_x old_x player_y =
   else ball
 
 let update computer state =
+  (* Timer *)
+let updated_time = state.time_remaining -. 1. /. 60. in
+let time_remaining =
+  if updated_time < 0. then
+    0.
+  else
+    updated_time
+in
+  if time_remaining <= 0. then
+    (* Preserve final scores + positions and stop ball rotation animation when match ends *)
+    { state with time_remaining = 0.; is_rotating = false }
+  else
   let keyboard = computer.keyboard in
   (* X-axis movement. *)
   let p1_direction = direction keyboard.ka keyboard.kd
@@ -263,23 +301,37 @@ let update computer state =
   in
   let p2_x = Player.move_x state.p2_x p2_direction
   in
+
   (* Jumping *)
   let p1_y = Player.update_vertical ~jump_pressed:keyboard.kw state.p1_y
   in
-
   let p2_y =Player.update_vertical ~jump_pressed:keyboard.kup state.p2_y
   in
+  (* Score *)
+  let p1_score = state.p1_score in
+  let p2_score = state.p2_score in
+
   (* Ball physics. *)
   let ball = Ball.step state.ball in
   (* Player-ball collisions *)
   let ball = do_collision ball p1_x state.p1_x p1_y.y
   in
-  let ball =do_collision ball p2_x state.p2_x p2_y.y
+  let ball = do_collision ball p2_x state.p2_x p2_y.y
+  in
+  let p1_score, p2_score, ball =
+  match Game.detect_goal ball with
+  | Some Game.Left_goal ->
+      (p1_score, p2_score + 1, Ball.initial)
+  | Some Game.Right_goal ->
+      (p1_score + 1, p2_score, Ball.initial)
+  | None ->
+      (p1_score, p2_score, ball)
   in
   let is_rotating = abs_float ball.vy > 0. || abs_float ball.vx > 0. 
   in 
+  
   let ball_v = Float.sqrt (ball.vx *. ball.vx +. ball.vy *. ball.vy) in 
-  {p1_x; p2_x; p1_y; p2_y; ball; is_rotating; ball_v}
+  {p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v; time_remaining}
 
 (* This is a 1000 x 1000 canvas so think of this as defining the coordinate system*)
 let () = Playground_platform.run_app (game scene update initial_state)
