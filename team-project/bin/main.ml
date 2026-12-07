@@ -18,9 +18,7 @@ type model = {
   is_rotating : bool;
   ball_v : float;
   p1_kick_held : bool;
-  p2_kick_held : bool;
-  ball_control : Ball_control.t;
-}
+  p2_kick_held : bool;}
 
 let initial_state = {
   p1_x = -250.;
@@ -31,9 +29,7 @@ let initial_state = {
   is_rotating = false;
   ball_v = 0.;
   p1_kick_held = false;
-  p2_kick_held = false;
-  ball_control = Ball_control.initial;
-}
+  p2_kick_held = false;}
 
 let sector color radius degree = (
  let arc =
@@ -307,9 +303,6 @@ let update computer state =
     p2_kick_held && not state.p2_kick_held
   in
 
-  (* Ball possession controls. *)
-  let p1_hold = letter_pressed "q" in
-  let p2_hold = Set_.mem "Shift" keyboard.keys in
 
   (* Player information for the ball control module. *)
   let p1 : Ball_control.player =
@@ -318,32 +311,26 @@ let update computer state =
       y = p1_y.y;
       previous_x = state.p1_x;
       kick = p1_kick;
-      hold = p1_hold;
     }
   in
+
   let p2 : Ball_control.player =
     {
       x = p2_x;
       y = p2_y.y;
       previous_x = state.p2_x;
       kick = p2_kick;
-      hold = p2_hold;
     }
   in
+  
 
   (* Ball physics, collisions, kicking and possession. *)
-  let ball, ball_control =
+  let ball =
     if reset_pressed then
-      ({ initial_state.ball with vx = 0.; vy = 0. },
-       Ball_control.initial)
+      { initial_state.ball with vx = 0.; vy = 0. }
     else
-      Ball_control.update
-        ~p1 ~p2 state.ball_control state.ball
+      Ball_control.update ~p1 ~p2 state.ball
   in
-
-  (* TODO (Austin) (This is OPTIONAL): Maybe add possession indicators and
-     kicking animations if possible? Use Ball_control.owner
-     to determine which player possesses the ball. *)
 
 
   (* Ball rotation. *)
@@ -360,8 +347,7 @@ let update computer state =
     is_rotating;
     ball_v;
     p1_kick_held;
-    p2_kick_held;
-    ball_control;}
+    p2_kick_held;}
 
 (* This is a 1000 x 1000 canvas. *)
 let () = Playground_platform.run_app (game scene update initial_state)

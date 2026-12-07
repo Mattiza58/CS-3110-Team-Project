@@ -13,12 +13,12 @@ let radius = 20.
 (* THESE ARE ONLY TEMPORARY BALL PHYSICS FOR DRAFT, THE MOVEMENT IS WERID
 AND I DONT't KNOW IF WE NEED OTHER CONSTANTS TO MAKE THE BALL MOVE LIKE A REAL ONE*)
 let gravity = -0.35
-let restitution = 0.45
+let restitution = 0.65
 let friction = 0.98
 let air_resistance = 0.998
 
 let min_speed = 0.05
-let min_bounce_speed = 0.65
+let min_bounce_speed = 0.45
 
 (* Field boundaries *)
 let min_x = -480.
@@ -108,8 +108,8 @@ let kick ~player_x ~player_vx ball =
     vx = direction *. speed; vy = max ball.vy 3.;}
   
 (* Active kicking parameters. *)
-let kick_speed = 18.
-let kick_lift = 7.
+let kick_speed = 16.
+let kick_lift = 10.
 
 (** [shoot ~player_x ~default_right ball] applies an active
     kick, sending the ball away from the player. *)
@@ -211,14 +211,11 @@ let rebound ~player_x ~player_y ~player_vx (ball : t) =
 
     if normal_speed <= 0.05 then
       (* Damped outward rebound. *)
-      let speed = min 7. (max 1.5 (incoming_speed *. 0.45)) in
-    {x;
-      y;
+      let speed = min 9. (max 1.5 (incoming_speed *. 0.6)) in
+      {x; y;
       vx = nx *. speed;
       vy = ny *. speed;}
-  else
-    (* Already moving away: do not bounce again. *)
-    { ball with x; y }
+    else { ball with x; y }
 
   else if closing_speed > 0.01 || ball.vy < -0.2 then
     (* Airborne body collision: damped parabolic rebound. *)
@@ -237,29 +234,3 @@ let rebound ~player_x ~player_y ~player_vx (ball : t) =
   else
     { ball with x }
 
-(** Reduces the ball's velocity without assigning possession. *)
-let dampen (ball : t) =
-  {
-    ball with
-    vx = ball.vx *. 0.3;
-    vy = ball.vy *. 0.3;
-  }
-
-(** Attaches the ball to one side of a player and
-    removes its independent velocity. *)
-let attach ~player_x ~player_y ~side (ball : t) =
-  let offset = 42. in
-  let target_x = player_x +. side *. offset in
-  (* Move the ball to the opposite side if it would
-     otherwise be outside the field. *)
-  let x =
-    if target_x < min_x || target_x > max_x then
-      player_x -. side *. offset
-    else target_x
-  in
-  {
-    x = max min_x (min max_x x);
-    y = max ground_y (player_y -. 8.);
-    vx = 0.;
-    vy = 0.;
-  }

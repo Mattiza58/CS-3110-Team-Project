@@ -31,12 +31,3 @@ val rebound :
   player_vx:float ->
   t -> t
 
-(** Reduces the ball's horizontal and vertical velocities. *)
-val dampen : t -> t
-
-(** Attaches the ball to the specified side of a player. *)
-val attach :
-  player_x:float ->
-  player_y:float ->
-  side:float ->
-  t -> t

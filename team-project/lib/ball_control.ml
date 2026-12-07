@@ -10,8 +10,7 @@ type player = {
   x : float;
   y : float;
   previous_x : float;
-  kick : bool;
-  hold : bool;}
+  kick : bool;}
 
 type t = {
   possession : possession;
@@ -45,6 +44,53 @@ let touching ball player =
     ~player_x:player.x
     ~player_y:player.y
 
+(** Moves the ball outside both players' hitboxes. *)
+let separate_ball ~before ~p1 ~p2 (ball : Ball.t) =
+  let clear candidate =
+    not (touching candidate p1)
+    && not (touching candidate p2)
+  in
+
+  if clear ball then ball
+
+  (* Prefer the previous position if it is still safe. *)
+  else if clear before then
+    { ball with x = before.x; y = before.y }
+
+  else
+    (* If trapped between both players, find the nearest
+       unobstructed position above the ball. *)
+    let ceiling =
+      max p1.y p2.y +. 44. +. 18.
+      +. Ball.radius +. 1.
+    in
+
+    let rec find_clear (candidate : Ball.t) =
+      if clear candidate then candidate
+      else if candidate.y >= ceiling then candidate
+      else
+        find_clear
+          { candidate with y = candidate.y +. 1. }
+    in
+    find_clear ball
+
+(** Resolves a ball trapped between two players. *)
+let resolve_shared_contact
+    ~before ~p1 ~p2 (ball : Ball.t) =
+
+  let ball = separate_ball ~before ~p1 ~p2 ball in
+  let direction =
+      if abs_float ball.vx > 0.2 then
+        if ball.vx > 0. then 1. else -1.
+      else if ball.x >= (p1.x +. p2.x) /. 2. then 1. else -1.
+  in
+    {ball with
+      vx = direction *. min 4. (max 0.8 (abs_float ball.vx *. 0.5));
+      vy = min 5.
+          (max 1.5
+             (abs_float ball.vy *. 0.55 +. abs_float ball.vx *. 0.2));
+    }
+
 (** Checks whether a player is within kicking range. *)
 let can_shoot ball player = player.kick && Collision.can_kick
        ~ball
@@ -53,102 +99,48 @@ let can_shoot ball player = player.kick && Collision.can_kick
 
 (** Updates ball movement, kicking, passive collisions,
     and temporary possession. *)
-let update ~p1 ~p2 state ball =
-  (* Releasing the hold button enables another capture. *)
-  let state =
-    { state with
-      p1_used = state.p1_used && p1.hold;
-      p2_used = state.p2_used && p2.hold;}
-  in
+(** Updates ball physics, active kicking, and passive collisions. *)
+let update ~p1 ~p2 ball =
+  let before = ball in
+  let ball = Ball.step ball in
 
-  (* Mark the player's capture ability as used. *)
-  let spend owner =
-    match owner with
-    | Player1 -> { state with p1_used = true }
-    | Player2 -> { state with p2_used = true }
-  in
+  let p1_touch = touching ball p1 in
+  let p2_touch = touching ball p2 in
 
-  (* Capture and attach the ball. *)
-  let capture owner player default_right ball =
-    let side = side_of ball player default_right in
-    let ball =
-      Ball.attach
-        ~player_x:player.x
-        ~player_y:player.y
-        ~side ball
+  if can_shoot ball p1 then
+    Ball.shoot
+      ~player_x:p1.x ~default_right:true ball
+
+  else if can_shoot ball p2 then
+    Ball.shoot
+      ~player_x:p2.x ~default_right:false ball
+
+  else if p1_touch && p2_touch then
+    resolve_shared_contact ~before ~p1 ~p2 ball
+
+  else if p1_touch then
+    let bounced =
+      Ball.rebound
+        ~player_x:p1.x
+        ~player_y:p1.y
+        ~player_vx:(p1.x -. p1.previous_x)
+        ball
     in
-    let side = side_of ball player default_right in
-    let state = spend owner in
-    (ball,
-     { state with possession = Held (owner, hold_duration, side) })
-  in
+    if touching bounced p2 then
+      resolve_shared_contact ~before ~p1 ~p2 bounced
+    else bounced
 
-  match state.possession with
+  else if p2_touch then
+    let bounced =
+      Ball.rebound
+        ~player_x:p2.x
+        ~player_y:p2.y
+        ~player_vx:(p2.x -. p2.previous_x)
+        ball
+    in
+    if touching bounced p1 then
+      resolve_shared_contact ~before ~p1 ~p2 bounced
+    else bounced
 
-  (* Case 1: A player already possesses the ball. *)
-  | Held (owner, remaining, side) ->
-      let player, default_right =
-        match owner with
-        | Player1 -> (p1, true)
-        | Player2 -> (p2, false)
-      in
-      let ball =
-        Ball.attach
-          ~player_x:player.x
-          ~player_y:player.y
-          ~side ball
-      in
-      let state = spend owner in
-      if player.kick then
-        (* Kick immediately releases possession. *)
-        let ball =
-          Ball.shoot
-            ~player_x:player.x
-            ~default_right ball
-        in (ball, { state with possession = Free })
-
-      else if remaining <= 1 then
-        (* Possession expires after one second. *)
-        (ball, { state with possession = Free })
-
-      else
-        (* Continue carrying the ball. *)
-        let side = side_of ball player default_right in
-        (ball,
-         { state with possession = Held (owner, remaining - 1, side) })
-
-  (* Case 2: Neither player possesses the ball. *)
-  | Free ->
-      let ball = Ball.step ball in
-      let p1_touch = touching ball p1 in
-      let p2_touch = touching ball p2 in
-      let p1_capture = p1_touch && p1.hold && not state.p1_used
-      in
-      let p2_capture = p2_touch && p2.hold && not state.p2_used
-      in
-      if p1_touch && p2_touch && p1.hold && p2.hold then
-        (Ball.dampen ball, state)
-      else if can_shoot ball p1 then
-        (Ball.shoot
-           ~player_x:p1.x ~default_right:true ball, state)
-      else if can_shoot ball p2 then
-        (Ball.shoot
-           ~player_x:p2.x ~default_right:false ball, state)
-      else if p1_capture then capture Player1 p1 true ball
-      else if p2_capture then capture Player2 p2 false ball
-      (* Avoid applying two conflicting rebounds. *)
-      else if p1_touch && p2_touch then (Ball.dampen ball, state) 
-      else if p1_touch then
-        (Ball.rebound
-           ~player_x:p1.x
-           ~player_y:p1.y
-           ~player_vx:(p1.x -. p1.previous_x)
-           ball, state)
-      else if p2_touch then
-        (Ball.rebound
-           ~player_x:p2.x
-           ~player_y:p2.y
-           ~player_vx:(p2.x -. p2.previous_x)
-           ball, state)
-
-      else (ball, state)
+  else
+    ball
