@@ -113,7 +113,7 @@ let kick_lift = 10.
 
 (** [shoot ~player_x ~default_right ball] applies an active
     kick, sending the ball away from the player. *)
-let shoot ~player_x ~default_right ball =
+let shoot ?(power = 1.) ~player_x ~default_right ball =
   let direction =
     if ball.x > player_x then 1.
     else if ball.x < player_x then -1.
@@ -123,9 +123,11 @@ let shoot ~player_x ~default_right ball =
   let distance =
     max 38.1 (abs_float (ball.x -. player_x)) in
   let x = player_x +. direction *. distance in
+  let power = max 0. (min 1. power) in
+  let speed = 8. +. power *. (kick_speed -. 8.) in
   { ball with
     x = max min_x (min max_x x);
-    vx = direction *. kick_speed;
+    vx = direction *. speed;
     vy = kick_lift;}
 
 (** [rebound ~player_x ~player_y ~player_vx ball]

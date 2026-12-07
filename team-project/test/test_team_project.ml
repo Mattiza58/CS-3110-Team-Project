@@ -286,11 +286,55 @@ let collision_tests =
   ]
 
 
+let charged_shot_tests =
+  let module Control = Team_project.Ball_control in
+  let rec hold ticks charge =
+    if ticks = 0 then charge
+    else
+      let next, shot = Control.update_charge ~held:true charge in
+      assert_equal None shot;
+      hold (ticks - 1) next
+  in
+  let player x shot_power : Control.player =
+    { x; y = -175.; previous_x = x; shot_power }
+  in
+  let ball_at x : Ball.t = { x; y = -180.; vx = 0.; vy = 0. } in
+  let shoot_right ticks =
+    let _, power = Control.update_charge ~held:false (hold ticks 0) in
+    Control.update ~p1:(player 0. power) ~p2:(player 250. None) (ball_at 45.)
+  in
+  "Charged shots" >::: [
+    "tap shoots at minimum speed and releases only once" >:: (fun _ ->
+      let released = Control.update_charge ~held:false (hold 1 0) in
+      assert_equal (0, Some 0.) released;
+      assert_equal (0, None) (Control.update_charge ~held:false (fst released));
+      shoot_right 1 |> assert_ball ~x:45. ~y:(-180.) ~vx:8. ~vy:10.);
+    "partial charge scales horizontal speed while preserving lift" >:: (fun _ ->
+      shoot_right 15
+      |> assert_ball ~x:45. ~y:(-180.) ~vx:(8. +. 8. *. 14. /. 29.) ~vy:10.);
+    "full and overlong charges shoot at the same maximum speed" >:: (fun _ ->
+      shoot_right 30 |> assert_ball ~x:45. ~y:(-180.) ~vx:16. ~vy:10.;
+      assert_equal (shoot_right 30) (shoot_right 90));
+    "player two can release a charged shot to the left" >:: (fun _ ->
+      let _, power = Control.update_charge ~held:false (hold 30 0) in
+      Control.update ~p1:(player 250. None) ~p2:(player 0. power) (ball_at (-45.))
+      |> assert_ball ~x:(-45.) ~y:(-180.) ~vx:(-16.) ~vy:10.);
+    "releasing out of range does not shoot or carry over the charge" >:: (fun _ ->
+      let charge, power = Control.update_charge ~held:false (hold 30 0) in
+      let far_ball = ball_at 51. in
+      let p2 = player 250. None in
+      assert_equal (Ball.step far_ball) (Control.update ~p1:(player 0. power) ~p2 far_ball);
+      let _, next_power = Control.update_charge ~held:false charge in
+      let near_ball = ball_at 45. in
+      assert_equal (Ball.step near_ball) (Control.update ~p1:(player 0. next_power) ~p2 near_ball));
+  ]
+
 let suite =
   "Caml League Tests" >::: [
     player_tests;
     ball_tests;
     collision_tests;
+    charged_shot_tests;
   ]
 
 let () = run_test_tt_main suite

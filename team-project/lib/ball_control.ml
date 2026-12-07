@@ -10,7 +10,20 @@ type player = {
   x : float;
   y : float;
   previous_x : float;
-  kick : bool;}
+  shot_power : float option;}
+
+let max_charge_frames = 30
+
+let charge_fraction frames =
+  float_of_int (max 0 (frames - 1)) /. float_of_int (max_charge_frames - 1)
+
+let update_charge ~held frames =
+  if held then
+    (min max_charge_frames (frames + 1), None)
+  else if frames > 0 then
+    (0, Some (charge_fraction frames))
+  else
+    (0, None)
 
 type t = {
   possession : possession;
@@ -92,10 +105,12 @@ let resolve_shared_contact
     }
 
 (** Checks whether a player is within kicking range. *)
-let can_shoot ball player = player.kick && Collision.can_kick
-       ~ball
-       ~player_x:player.x
-       ~player_y:player.y
+let shot_in_range ball player =
+  match player.shot_power with
+  | Some power
+    when Collision.can_kick ~ball ~player_x:player.x ~player_y:player.y ->
+      Some power
+  | _ -> None
 
 (** Updates ball movement, kicking, passive collisions,
     and temporary possession. *)
@@ -107,18 +122,19 @@ let update ~p1 ~p2 ball =
   let p1_touch = touching ball p1 in
   let p2_touch = touching ball p2 in
 
-  if can_shoot ball p1 then
+  match shot_in_range ball p1, shot_in_range ball p2 with
+  | Some power, _ ->
     Ball.shoot
-      ~player_x:p1.x ~default_right:true ball
+      ~power ~player_x:p1.x ~default_right:true ball
 
-  else if can_shoot ball p2 then
+  | None, Some power ->
     Ball.shoot
-      ~player_x:p2.x ~default_right:false ball
+      ~power ~player_x:p2.x ~default_right:false ball
 
-  else if p1_touch && p2_touch then
+  | None, None when p1_touch && p2_touch ->
     resolve_shared_contact ~before ~p1 ~p2 ball
 
-  else if p1_touch then
+  | None, None when p1_touch ->
     let bounced =
       Ball.rebound
         ~player_x:p1.x
@@ -130,7 +146,7 @@ let update ~p1 ~p2 ball =
       resolve_shared_contact ~before ~p1 ~p2 bounced
     else bounced
 
-  else if p2_touch then
+  | None, None when p2_touch ->
     let bounced =
       Ball.rebound
         ~player_x:p2.x
@@ -142,5 +158,5 @@ let update ~p1 ~p2 ball =
       resolve_shared_contact ~before ~p1 ~p2 bounced
     else bounced
 
-  else
+  | None, None ->
     ball

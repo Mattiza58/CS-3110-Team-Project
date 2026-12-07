@@ -34,9 +34,8 @@ type model = {
   game_phase : phase;
   paused : bool;
   space_down : bool;
-  p1_kick_held : bool;
-  p2_kick_held : bool;
-  ball_control : Ball_control.t;
+  p1_charge : int;
+  p2_charge : int;
 }
 
 
@@ -50,14 +49,13 @@ let initial_state = {
  ball = Ball.initial;
  is_rotating = false;
  ball_v = 0.;
-  p1_kick_held = false;
-  p2_kick_held = false;
-  ball_control = Ball_control.initial;
  time_remaining = 60.;
  audio_muted = false;
  game_phase = Main;
  paused = false;
  space_down = false;
+  p1_charge = 0;
+  p2_charge = 0;
 }
 
 
@@ -280,6 +278,15 @@ let direction left right =
  else if left then Player.Left
  else Player.Right
 
+let shot_charge_bar color x charge =
+  if charge = 0 then []
+  else
+    let width = 32. in
+    let y = -219. in
+    let fill = width *. Ball_control.charge_fraction charge in
+    [ rectangle black (width +. 4.) 8. |> move x y;
+      rectangle color fill 4. |> move (x -. (width -. fill) /. 2.) y ]
+
 
 let format_time remaining =
  let total_seconds = int_of_float (ceil remaining) in
@@ -497,7 +504,8 @@ let game_scene computer state = (
   |> scale 2.
   |> move (250.) (-250.);
  )
-]
+] @ shot_charge_bar blue state.p1_x state.p1_charge
+ @ shot_charge_bar red state.p2_x state.p2_charge
 )
 
 
@@ -583,15 +591,11 @@ in
       ~p1_x ~p1_y:p1_y.y
       ~p2_x ~p2_y:p2_y.y
   in
-  (* Detect new kicking inputs. *)
-  let p1_kick_held = letter_pressed "s" in
-  let p2_kick_held = keyboard.kdown in
-
-  let p1_kick =
-    p1_kick_held && not state.p1_kick_held
+  let p1_charge, p1_shot =
+    Ball_control.update_charge ~held:(letter_pressed "s") state.p1_charge
   in
-  let p2_kick =
-    p2_kick_held && not state.p2_kick_held
+  let p2_charge, p2_shot =
+    Ball_control.update_charge ~held:keyboard.kdown state.p2_charge
   in
 
 
@@ -601,7 +605,7 @@ in
       x = p1_x;
       y = p1_y.y;
       previous_x = state.p1_x;
-      kick = p1_kick;
+      shot_power = p1_shot;
     }
   in
 
@@ -610,7 +614,7 @@ in
       x = p2_x;
       y = p2_y.y;
       previous_x = state.p2_x;
-      kick = p2_kick;
+      shot_power = p2_shot;
     }
   in
   
@@ -641,9 +645,8 @@ in
  in
   let ball_v = Float.sqrt (ball.vx *. ball.vx +. ball.vy *. ball.vy) in
  {state with p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v; time_remaining; game_phase = Playing; paused = state.paused; space_down = keyboard.kspace;
-    p1_kick_held;
-    p2_kick_held;
-    ball_control;}
+    p1_charge;
+    p2_charge;}
 )
 
 
