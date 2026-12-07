@@ -20,9 +20,10 @@ val kick :
   player_x:float ->
   player_vx:float -> t -> t
 
-(** Applies an active kick away from the player. *)
+(** Applies an active kick away from the player. [power] ranges from zero
+    (tap shot) to one (full speed, the default). *)
 val shoot :
-  player_x:float -> default_right:bool -> t -> t
+  ?power:float -> player_x:float -> default_right:bool -> t -> t
 
 (** Produces a damped rebound after passive player contact. *)
 val rebound :
