@@ -115,24 +115,32 @@ let shot_in_range ball player =
 (** Updates ball movement, kicking, passive collisions,
     and temporary possession. *)
 (** Updates ball physics, active kicking, and passive collisions. *)
-let update ~p1 ~p2 ball =
+let update ?(on_kick = fun () -> ()) ?(on_collision = fun () -> ()) ~p1 ~p2 ball =
   let before = ball in
   let ball = Ball.step ball in
 
   let p1_touch = touching ball p1 in
   let p2_touch = touching ball p2 in
+  let notify_collision (result : Ball.t) =
+    (* Resting contact or position correction alone should stay silent. *)
+    if result.vx <> ball.vx || result.vy <> ball.vy then on_collision ();
+    result
+  in
 
   match shot_in_range ball p1, shot_in_range ball p2 with
   | Some power, _ ->
+    on_kick ();
     Ball.shoot
       ~power ~player_x:p1.x ~default_right:true ball
 
   | None, Some power ->
+    on_kick ();
     Ball.shoot
       ~power ~player_x:p2.x ~default_right:false ball
 
   | None, None when p1_touch && p2_touch ->
     resolve_shared_contact ~before ~p1 ~p2 ball
+    |> notify_collision
 
   | None, None when p1_touch ->
     let bounced =
@@ -142,9 +150,10 @@ let update ~p1 ~p2 ball =
         ~player_vx:(p1.x -. p1.previous_x)
         ball
     in
-    if touching bounced p2 then
+    (if touching bounced p2 then
       resolve_shared_contact ~before ~p1 ~p2 bounced
-    else bounced
+    else bounced)
+    |> notify_collision
 
   | None, None when p2_touch ->
     let bounced =
@@ -154,9 +163,10 @@ let update ~p1 ~p2 ball =
         ~player_vx:(p2.x -. p2.previous_x)
         ball
     in
-    if touching bounced p1 then
+    (if touching bounced p1 then
       resolve_shared_contact ~before ~p1 ~p2 bounced
-    else bounced
+    else bounced)
+    |> notify_collision
 
   | None, None ->
     ball

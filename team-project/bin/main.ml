@@ -615,11 +615,17 @@ in
   
 
   (* Ball physics, collisions, kicking and possession. *)
+  let play_blip () =
+    if not state.audio_muted then Audio.play Audio.blip
+  in
   let ball =
     if reset_pressed then
       { initial_state.ball with vx = 0.; vy = 0. }
     else
-      Ball_control.update ~p1 ~p2 state.ball
+      Ball_control.update
+        ~on_kick:play_blip
+        ~on_collision:play_blip
+        ~p1 ~p2 state.ball
   in
 
  (* Score *)
