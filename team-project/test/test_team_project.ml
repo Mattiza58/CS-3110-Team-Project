@@ -306,6 +306,27 @@ let collision_tests =
   ]
 
 
+(* Goal Detection Tests *)
+
+let goal_tests =
+  "Goal detection" >::: [
+    "ball fully inside the left goal" >:: (fun _ ->
+      let ball : Ball.t = { x = -475.; y = -150.; vx = 0.; vy = 0. } in
+      assert_equal (Some Game.Left_goal) (Game.detect_goal ball));
+
+    "ball fully inside the right goal" >:: (fun _ ->
+      let ball : Ball.t = { x = 475.; y = -150.; vx = 0.; vy = 0. } in
+      assert_equal (Some Game.Right_goal) (Game.detect_goal ball));
+
+    "ball in midfield is not a goal" >:: (fun _ ->
+      let ball : Ball.t = { x = 0.; y = -150.; vx = 0.; vy = 0. } in
+      assert_equal None (Game.detect_goal ball));
+
+    "ball above the crossbar is not a goal" >:: (fun _ ->
+      let ball : Ball.t = { x = 475.; y = -40.; vx = 0.; vy = 0. } in
+      assert_equal None (Game.detect_goal ball));
+  ]
+
 let charged_shot_tests =
   let module Control = Team_project.Ball_control in
   let rec hold ticks charge =
@@ -369,6 +390,7 @@ let suite =
     player_tests;
     ball_tests;
     collision_tests;
+    goal_tests;
     charged_shot_tests;
     player_collision_tests;
   ]
