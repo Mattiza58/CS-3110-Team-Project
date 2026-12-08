@@ -144,11 +144,6 @@ let rebound ~player_x ~player_y ~player_vx (ball : t) =
     else 1.
   in
 
-  let incoming_speed =
-    Float.sqrt
-      (ball.vx *. ball.vx +. ball.vy *. ball.vy)
-  in
-
   (* Separate the ball from the player's body. *)
   let x =
     max min_x
