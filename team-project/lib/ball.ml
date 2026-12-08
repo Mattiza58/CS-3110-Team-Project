@@ -144,11 +144,6 @@ let rebound ~player_x ~player_y ~player_vx (ball : t) =
     else 1.
   in
 
-  let incoming_speed =
-    Float.sqrt
-      (ball.vx *. ball.vx +. ball.vy *. ball.vy)
-  in
-
   (* Separate the ball from the player's body. *)
   let x =
     max min_x
@@ -211,28 +206,24 @@ let rebound ~player_x ~player_y ~player_vx (ball : t) =
     let x = max min_x (min max_x (player_x +. nx *. 38.2)) in
     let y = head_y +. ny *. 38.2 in
 
-    if normal_speed <= 0.05 then
-      (* Damped outward rebound. *)
-      let speed = min 9. (max 1.5 (incoming_speed *. 0.6)) in
-      {x; y;
-      vx = nx *. speed;
-      vy = ny *. speed;}
+    if normal_speed < -0.01 then
+      let speed = min 9. (max 1.5 (-.normal_speed *. 0.60))
+      in
+      { x;
+        y;
+        vx = player_vx +. nx *. speed;
+        vy = ny *. speed;}
     else { ball with x; y }
 
-  else if closing_speed > 0.01 || ball.vy < -0.2 then
-    (* Airborne body collision: damped parabolic rebound. *)
+  else if closing_speed > 0.01 then
     let rebound_speed =
-      min 7.
-        (incoming_speed *. 0.45
-         +. abs_float player_vx *. 0.25)
+      min 9. (max 1.5 (closing_speed *. 0.65))
     in
     {
       ball with
       x;
-      vx = direction *. rebound_speed *. 0.8;
-      vy = rebound_speed *. 0.6;
-    }
-
+      vx = player_vx +. direction *. rebound_speed;
+      vy = ball.vy;}
   else
     { ball with x }
 
