@@ -317,12 +317,10 @@ let main_menu computer state = (
    |> move_down 22.;
    words white "Kick: S | Down Arrow"
    |> move_down 44.;
-   words white "Hold the Ball: Q | Shift"
-   |> move_down 66.;
    words white "Reset Ball: Hold R + E"
-   |> move_down 88.;
+   |> move_down 66.;
    words white "Mute: M"
-   |> move_down 110.;
+   |> move_down 88.;
    ]
    |> scale 2.
    |> move_up 85.;
@@ -476,12 +474,10 @@ let game_scene computer state = (
    |> move_down 22.;
    words white "Kick: S | Down Arrow"
    |> move_down 44.;
-   words white "Hold the Ball: Q | Shift"
-   |> move_down 66.;
    words white "Reset Ball: Hold R + E"
-   |> move_down 88.;
+   |> move_down 66.;
    words white "Mute: M"
-   |> move_down 110.;
+   |> move_down 88.;
    ]
    |> scale 2.
    |> move_up 85.;
