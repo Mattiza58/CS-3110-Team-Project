@@ -20,19 +20,20 @@ type outcome = Red | Blue | Draw
 
 
 type model = {
- p1_x : float;
- p2_x : float;
- p1_y : Player.vertical;
- p2_y : Player.vertical;
- p1_score : int;
- p2_score : int;
- ball : Ball.t;
- is_rotating : bool;
- ball_v : float;
- time_remaining : float;
- game_phase : phase;
- paused : bool;
- space_down : bool;
+  p1_x : float;
+  p2_x : float;
+  p1_y : Player.vertical;
+  p2_y : Player.vertical;
+  p1_score : int;
+  p2_score : int;
+  ball : Ball.t;
+  is_rotating : bool;
+  ball_v : float;
+  time_remaining : float;
+  audio_muted: bool;<
+  game_phase : phase;
+  paused : bool;
+  space_down : bool;
 }
 
 
@@ -47,6 +48,7 @@ let initial_state = {
  is_rotating = false;
  ball_v = 0.;
  time_remaining = 60.;
+ audio_muted = false;
  game_phase = Main;
  paused = false;
  space_down = false;
@@ -503,16 +505,57 @@ let scene computer state = (
 
 
 (* Check whether player touches the ball. *)
-let do_collision ball player_x old_x player_y =
- let touching = Collision.touches_player ~ball ~player_x  ~player_y
- in
- if touching then Ball.kick ~player_x ~player_vx:(player_x -. old_x) ball
- else ball
+
+let do_collision ball player_x old_x player_y state =
+  let touching = Collision.touches_player ~ball ~player_x  ~player_y
+  in if touching then (if not (state.audio_muted) then Audio.play (Audio.blip); Ball.kick ~player_x ~player_vx:(player_x -. old_x) ball)
+  else ball
+
+(* A ref for if the "m" key was pressed - ethical programming :) *)
+let m_was_down = ref false
+
+(* Functionality for loading the background music once to prevent redownloading the song
+each time a user unmutes the game*)
+let background_music : Audio.sound option ref = ref None
+let music_loading_started = ref false
+
+let load_music_once () =
+  if not !music_loading_started then (
+    music_loading_started := true;
+
+    Audio.fetch "/music.wav" (function
+      | Some bytes ->
+          background_music := Some (Audio.wav bytes)
+      | None ->
+          prerr_endline "Could not load background music")
+  )
 
 
 let update_helper computer state = (
- (* Timer *)
-let updated_time = state.time_remaining -. 1. /. 60. in
+let updated_time = 
+(* Audio (credits to 8BitUzz for the music: https://www.youtube.com/watch?v=DiyirqRmeCY) *)
+load_music_once ();
+  let m_down = Set_.mem "m" computer.keyboard.keys in
+  let m_pressed = m_down && not !m_was_down in
+  m_was_down := m_down;
+
+  let state = {
+    state with
+    audio_muted =
+      if m_pressed then not state.audio_muted
+      else state.audio_muted;
+  } in
+
+  (* Loads the audio if it possible but if not, the game will play without background 
+    music as a fallback*)
+  (if state.audio_muted then
+     Audio.stop "background"
+   else
+     match !background_music with
+     | Some music -> Audio.loop "background" music
+     | None -> ());
+(* Timer *)
+state.time_remaining -. 1. /. 60. in
 let time_remaining =
  if updated_time < 0. then
    0.
@@ -554,17 +597,17 @@ in
  in
  let p1_score, p2_score, ball =
  match Game.detect_goal ball with
- | Some Game.Left_goal ->
-     (p1_score, p2_score + 1, Ball.initial)
- | Some Game.Right_goal ->
-     (p1_score + 1, p2_score, Ball.initial)
+  | Some Game.Left_goal -> (if not (state.audio_muted) then Audio.play (Audio.powerup));
+      (p1_score, p2_score + 1, Ball.initial)
+  | Some Game.Right_goal -> (if not (state.audio_muted) then Audio.play (Audio.powerup));
+      (p1_score + 1, p2_score, Ball.initial)
  | None ->
      (p1_score, p2_score, ball)
  in
  let is_rotating = abs_float ball.vy > 0. || abs_float ball.vx > 0.
  in
   let ball_v = Float.sqrt (ball.vx *. ball.vx +. ball.vy *. ball.vy) in
- {p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v; time_remaining; game_phase = Playing; paused = state.paused; space_down = keyboard.kspace;}
+ {state with p1_x; p2_x; p1_y; p2_y; p1_score; p2_score; ball; is_rotating; ball_v; time_remaining; game_phase = Playing; paused = state.paused; space_down = keyboard.kspace;}
 )
 
 
