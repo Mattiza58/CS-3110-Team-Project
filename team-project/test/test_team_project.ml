@@ -100,46 +100,54 @@ let ball_tests =
     "initial state" >:: (fun _ ->
       assert_ball ~x:0. ~y:(-80.) ~vx:2.5 ~vy:0. Ball.initial);
     "ball radius" >:: (fun _ -> assert_float "radius" 20. Ball.radius);
-    "first two steps accumulate gravity" >:: (fun _ ->
+    "first two steps apply gravity and horizontal air resistance" >:: (fun _ ->
       let first = Ball.step Ball.initial in
-      assert_ball ~x:2.5 ~y:(-80.35) ~vx:2.5 ~vy:(-0.35) first;
+      assert_ball ~x:2.495 ~y:(-80.35) ~vx:2.495 ~vy:(-0.35) first;
       Ball.step first
-      |> assert_ball ~x:5. ~y:(-81.05) ~vx:2.5 ~vy:(-0.7));
+      |> assert_ball ~x:4.98501 ~y:(-81.05) ~vx:2.49001 ~vy:(-0.7));
     "leftward and upward movement" >:: (fun _ ->
       Ball.step { x = 10.; y = 20.; vx = -4.; vy = 3. }
-      |> assert_ball ~x:6. ~y:22.65 ~vx:(-4.) ~vy:2.65);
+      |> assert_ball ~x:6.008 ~y:22.65 ~vx:(-3.992) ~vy:2.65);
     "right wall clamps and reverses horizontal velocity" >:: (fun _ ->
       let bounced = Ball.step { x = 478.; y = 20.; vx = 4.; vy = 1. } in
-      assert_ball ~x:480. ~y:20.65 ~vx:(-3.) ~vy:0.65 bounced;
-      Ball.step bounced |> assert_ball ~x:477. ~y:20.95 ~vx:(-3.) ~vy:0.3);
+      assert_ball ~x:480. ~y:20.65 ~vx:(-2.5948) ~vy:0.65 bounced;
+      Ball.step bounced
+      |> assert_ball ~x:477.4103896 ~y:20.95 ~vx:(-2.5896104) ~vy:0.3);
     "left wall clamps and reverses horizontal velocity" >:: (fun _ ->
       Ball.step { x = -478.; y = 20.; vx = -4.; vy = 1. }
-      |> assert_ball ~x:(-480.) ~y:20.65 ~vx:3. ~vy:0.65);
-    "exact wall contact keeps velocity until the next step" >:: (fun _ ->
-      let contact = Ball.step { x = 476.; y = 20.; vx = 4.; vy = 0. } in
-      assert_ball ~x:480. ~y:19.65 ~vx:4. ~vy:(-0.35) contact;
-      Ball.step contact |> assert_ball ~x:480. ~y:18.95 ~vx:(-3.) ~vy:(-0.7));
-    "ground bounce retains 75 percent of impact speed" >:: (fun _ ->
+      |> assert_ball ~x:(-480.) ~y:20.65 ~vx:2.5948 ~vy:0.65);
+    "ball just inside the wall keeps moving toward it" >:: (fun _ ->
+      let near_wall = Ball.step { x = 476.; y = 20.; vx = 4.; vy = 0. } in
+      assert_ball ~x:479.992 ~y:19.65 ~vx:3.992 ~vy:(-0.35) near_wall;
+      Ball.step near_wall
+      |> assert_ball ~x:480. ~y:18.95 ~vx:(-2.5896104) ~vy:(-0.7));
+    "ground bounce retains 65 percent of impact speed" >:: (fun _ ->
       let bounced = Ball.step { x = 10.; y = -178.; vx = 2.; vy = -7.65 } in
-      assert_ball ~x:12. ~y:(-180.) ~vx:2. ~vy:6. bounced;
-      Ball.step bounced |> assert_ball ~x:14. ~y:(-174.35) ~vx:2. ~vy:5.65);
-    "exact ground contact keeps downward velocity until the next step" >:: (fun _ ->
-      let contact = Ball.step { x = 0.; y = -176.; vx = 0.; vy = -3.65 } in
-      assert_ball ~x:0. ~y:(-180.) ~vx:0. ~vy:(-4.) contact;
-      Ball.step contact |> assert_ball ~x:0. ~y:(-180.) ~vx:0. ~vy:3.2625);
-    "small bounce stops while horizontal motion continues" >:: (fun _ ->
-      let settled = Ball.step { x = 10.; y = -179.5; vx = -2.; vy = -0.5 } in
-      assert_ball ~x:8. ~y:(-180.) ~vx:(-2.) ~vy:0. settled;
-      Ball.step settled |> assert_ball ~x:6. ~y:(-180.) ~vx:(-2.) ~vy:0.);
-    "bounce cutoff stops only speeds strictly below one" >:: (fun _ ->
-      let impact vy = Ball.step { x = 0.; y = -180.; vx = 0.; vy } in
-      let cutoff_impact_velocity = 0.35 -. (1. /. 0.75) in
+      assert_ball ~x:11.996 ~y:(-180.) ~vx:1.996 ~vy:5.2 bounced;
+      Ball.step bounced
+      |> assert_ball ~x:13.988008 ~y:(-175.15) ~vx:1.992008 ~vy:4.85);
+    "fall just above ground continues downward" >:: (fun _ ->
+      Ball.step { x = 0.; y = -175.99; vx = 0.; vy = -3.65 }
+      |> assert_ball ~x:0. ~y:(-179.99) ~vx:0. ~vy:(-4.));
+    "small bounce settles and ground friction slows the roll" >:: (fun _ ->
+      let settled = Ball.step { x = 10.; y = -179.5; vx = -2.; vy = -0.3 } in
+      assert_ball ~x:8.004 ~y:(-180.) ~vx:(-1.996) ~vy:0. settled;
+      Ball.step settled |> assert_ball ~x:6.04792 ~y:(-180.) ~vx:(-1.95608) ~vy:0.);
+    "ground friction stops very slow rolls in both directions" >:: (fun _ ->
+      let check vx =
+        let stopped = Ball.step { x = 10.; y = -180.; vx; vy = 0. } in
+        assert_ball ~x:10. ~y:(-180.) ~vx:0. ~vy:0. stopped;
+        Ball.step stopped |> assert_ball ~x:10. ~y:(-180.) ~vx:0. ~vy:0.
+      in
+      check 0.05;
+      check (-0.05));
+    "ground bounce cutoff is 0.45" >:: (fun _ ->
+      let impact vy = Ball.step { x = 0.; y = -179.9; vx = 0.; vy } in
+      let cutoff_impact_velocity = 0.35 -. (0.45 /. 0.65) in
       impact (cutoff_impact_velocity +. 0.001)
       |> assert_ball ~x:0. ~y:(-180.) ~vx:0. ~vy:0.;
-      impact cutoff_impact_velocity
-      |> assert_ball ~x:0. ~y:(-180.) ~vx:0. ~vy:1.;
       impact (cutoff_impact_velocity -. 0.001)
-      |> assert_ball ~x:0. ~y:(-180.) ~vx:0. ~vy:1.00075);
+      |> assert_ball ~x:0. ~y:(-180.) ~vx:0. ~vy:0.45065);
     "successive ground bounces lose height and settle" >:: (fun _ ->
       let rec advance frames (ball : Ball.t) peaks =
         if frames = 0 then ball, List.rev peaks
@@ -163,7 +171,7 @@ let ball_tests =
       assert_ball ~x:0. ~y:(-180.) ~vx:0. ~vy:0. settled);
     "wall and ground bounce on the same step" >:: (fun _ ->
       Ball.step { x = 479.; y = -179.; vx = 8.; vy = -7.65 }
-      |> assert_ball ~x:480. ~y:(-180.) ~vx:(-6.) ~vy:6.);
+      |> assert_ball ~x:480. ~y:(-180.) ~vx:(-5.1896) ~vy:5.2);
     "kick right uses minimum speed and lift" >:: (fun _ ->
       Ball.kick ~player_x:10. ~player_vx:0. { x = 11.; y = 25.; vx = 0.; vy = -2. }
       |> assert_ball ~x:48.1 ~y:25. ~vx:5. ~vy:3.);
@@ -173,6 +181,68 @@ let ball_tests =
     "kick at equal x goes right and reverses an incoming ball" >:: (fun _ ->
       Ball.kick ~player_x:(-10.) ~player_vx:2. { x = -10.; y = 25.; vx = -5.; vy = 3. }
       |> assert_ball ~x:28.1 ~y:25. ~vx:8. ~vy:3.);
+    "legacy kick caps horizontal speed" >:: (fun _ ->
+      Ball.kick ~player_x:0. ~player_vx:4. { x = 1.; y = 25.; vx = 15.; vy = 0. }
+      |> assert_ball ~x:38.1 ~y:25. ~vx:12. ~vy:3.);
+    "centered shot uses the requested direction" >:: (fun _ ->
+      let ball = { Ball.initial with x = 0.; y = -180. } in
+      Ball.shoot ~player_x:0. ~default_right:true ball
+      |> assert_ball ~x:38.1 ~y:(-180.) ~vx:16. ~vy:10.;
+      Ball.shoot ~player_x:0. ~default_right:false ball
+      |> assert_ball ~x:(-38.1) ~y:(-180.) ~vx:(-16.) ~vy:10.);
+    "shot separation stays inside the wall" >:: (fun _ ->
+      Ball.shoot ~player_x:470. ~default_right:false { Ball.initial with x = 475. }
+      |> assert_ball ~x:480. ~y:(-80.) ~vx:16. ~vy:10.);
+  ]
+
+let ball_control_tests =
+  let module Control = Team_project.Ball_control in
+  let player ?(kick = false) ?previous_x x : Control.player =
+    { x; y = -175.; previous_x = Option.value previous_x ~default:x; kick }
+  in
+  let ball_at x y vx vy : Ball.t = { x; y; vx; vy } in
+  let clear_of ball (player : Control.player) =
+    not (Collision.touches_player ~ball ~player_x:player.x ~player_y:player.y)
+  in
+  let far = player 250. in
+  "Ball control" >::: [
+    "no contact applies normal ball movement" >:: (fun _ ->
+      let ball = ball_at 100. (-150.) 2. 3. in
+      assert_equal (Ball.step ball) (Control.update ~p1:(player 0.) ~p2:far ball));
+    "active shot reaches beyond passive contact and rejects balls out of range" >:: (fun _ ->
+      let p1 = player ~kick:true 0. in
+      let in_range = ball_at 50. (-180.) 0. 0. in
+      let out_of_range = ball_at 50.1 (-180.) 0. 0. in
+      assert_bool "ball is outside the passive hitbox" (clear_of in_range p1);
+      Control.update ~p1 ~p2:far in_range
+      |> assert_ball ~x:50. ~y:(-180.) ~vx:16. ~vy:10.;
+      assert_equal (Ball.step out_of_range) (Control.update ~p1 ~p2:far out_of_range));
+    "player two can shoot to the left" >:: (fun _ ->
+      Control.update ~p1:far ~p2:(player ~kick:true 0.) (ball_at (-45.) (-180.) 0. 0.)
+      |> assert_ball ~x:(-45.) ~y:(-180.) ~vx:(-16.) ~vy:10.);
+    "passive ground contact rolls the ball without lifting it" >:: (fun _ ->
+      let p1 = player ~previous_x:(-4.) 0. in
+      Control.update ~p1 ~p2:far (ball_at 30. (-180.) 0. 0.)
+      |> assert_ball ~x:38.1 ~y:(-180.) ~vx:5.4 ~vy:0.);
+    "a falling ball bounces off the head and clears the hitbox" >:: (fun _ ->
+      let p1 = player 0. in
+      let bounced = Control.update ~p1 ~p2:far (ball_at 0. (-95.) 0. (-4.)) in
+      assert_bool "head rebound sends the ball upward" (bounced.vy > 0.);
+      assert_bool "ball is clear of player one" (clear_of bounced p1));
+    "airborne side contact sends the ball away from the body" >:: (fun _ ->
+      let p2 = player 0. in
+      let bounced = Control.update ~p1:far ~p2 (ball_at 40. (-160.) (-5.) 0.) in
+      assert_bool "body rebound reverses the horizontal direction" (bounced.vx > 0.);
+      assert_bool "body rebound lifts the ball" (bounced.vy > 0.);
+      assert_bool "ball is clear of player two" (clear_of bounced p2));
+    "shared contact frees a ball trapped between both players" >:: (fun _ ->
+      let p1 = player (-18.) in
+      let p2 = player 18. in
+      let ball = ball_at 0. (-180.) 0. 0. in
+      assert_bool "ball starts inside both hitboxes" (not (clear_of ball p1 || clear_of ball p2));
+      let freed = Control.update ~p1 ~p2 ball in
+      assert_bool "ball clears both hitboxes" (clear_of freed p1 && clear_of freed p2);
+      assert_bool "ball leaves shared contact moving upward" (freed.vy > 0.));
   ]
 
 (* Collision Tests*)
@@ -286,11 +356,72 @@ let collision_tests =
   ]
 
 
+let charged_shot_tests =
+  let module Control = Team_project.Ball_control in
+  let rec hold ticks charge =
+    if ticks = 0 then charge
+    else
+      let next, shot = Control.update_charge ~held:true charge in
+      assert_equal None shot;
+      hold (ticks - 1) next
+  in
+  let player x shot_power : Control.player =
+    { x; y = -175.; previous_x = x; shot_power }
+  in
+  let ball_at x : Ball.t = { x; y = -180.; vx = 0.; vy = 0. } in
+  let shoot_right ticks =
+    let _, power = Control.update_charge ~held:false (hold ticks 0) in
+    Control.update ~p1:(player 0. power) ~p2:(player 250. None) (ball_at 45.)
+  in
+  "Charged shots" >::: [
+    "tap shoots at minimum speed and releases only once" >:: (fun _ ->
+      let released = Control.update_charge ~held:false (hold 1 0) in
+      assert_equal (0, Some 0.) released;
+      assert_equal (0, None) (Control.update_charge ~held:false (fst released));
+      shoot_right 1 |> assert_ball ~x:45. ~y:(-180.) ~vx:8. ~vy:10.);
+    "partial charge scales horizontal speed while preserving lift" >:: (fun _ ->
+      shoot_right 15
+      |> assert_ball ~x:45. ~y:(-180.) ~vx:(8. +. 8. *. 14. /. 29.) ~vy:10.);
+    "full and overlong charges shoot at the same maximum speed" >:: (fun _ ->
+      shoot_right 30 |> assert_ball ~x:45. ~y:(-180.) ~vx:16. ~vy:10.;
+      assert_equal (shoot_right 30) (shoot_right 90));
+    "player two can release a charged shot to the left" >:: (fun _ ->
+      let _, power = Control.update_charge ~held:false (hold 30 0) in
+      Control.update ~p1:(player 250. None) ~p2:(player 0. power) (ball_at (-45.))
+      |> assert_ball ~x:(-45.) ~y:(-180.) ~vx:(-16.) ~vy:10.);
+    "releasing out of range does not shoot or carry over the charge" >:: (fun _ ->
+      let charge, power = Control.update_charge ~held:false (hold 30 0) in
+      let far_ball = ball_at 51. in
+      let p2 = player 250. None in
+      assert_equal (Ball.step far_ball) (Control.update ~p1:(player 0. power) ~p2 far_ball);
+      let _, next_power = Control.update_charge ~held:false charge in
+      let near_ball = ball_at 45. in
+      assert_equal (Ball.step near_ball) (Control.update ~p1:(player 0. next_power) ~p2 near_ball));
+  ]
+
 let suite =
+  let player_collision_tests =
+    let resolve p1_x p1_y p2_x p2_y =
+      Collision.resolve_players ~p1_x ~p1_y ~p2_x ~p2_y
+    in
+    "Player collision resolution" >::: [
+      "overlap separates players and preserves their left-right order" >:: (fun _ ->
+        assert_equal (-18., 18.) (resolve (-5.) 0. 5. 0.);
+        assert_equal (18., -18.) (resolve 5. 0. (-5.) 0.));
+      "vertical separation leaves players alone" >:: (fun _ ->
+        assert_equal (-5., 5.) (resolve (-5.) 0. 5. 88.));
+      "separation stays within the field at either wall" >:: (fun _ ->
+        assert_equal (-482., -446.) (resolve (-482.) 0. (-478.) 0.);
+        assert_equal (446., 482.) (resolve 478. 0. 482. 0.));
+    ]
+  in
   "Caml League Tests" >::: [
     player_tests;
     ball_tests;
+    ball_control_tests;
     collision_tests;
+    charged_shot_tests;
+    player_collision_tests;
   ]
 
 let () = run_test_tt_main suite
