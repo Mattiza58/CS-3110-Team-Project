@@ -55,8 +55,8 @@ let initial_state = {
 }
 
 
-let reset_game phase = {
- initial_state with game_phase = phase
+let reset_game phase state = {
+ initial_state with game_phase = phase; audio_muted = state.audio_muted
 }
 
 
@@ -532,30 +532,8 @@ let load_music_once () =
 
 
 let update_helper computer state = (
-let updated_time = 
-(* Audio (credits to 8BitUzz for the music: https://www.youtube.com/watch?v=DiyirqRmeCY) *)
-load_music_once ();
-  let m_down = Set_.mem "m" computer.keyboard.keys in
-  let m_pressed = m_down && not !m_was_down in
-  m_was_down := m_down;
-
-  let state = {
-    state with
-    audio_muted =
-      if m_pressed then not state.audio_muted
-      else state.audio_muted;
-  } in
-
-  (* Loads the audio if it possible but if not, the game will play without background 
-    music as a fallback*)
-  (if state.audio_muted then
-     Audio.stop "background"
-   else
-     match !background_music with
-     | Some music -> Audio.loop "background" music
-     | None -> ());
 (* Timer *)
-state.time_remaining -. 1. /. 60. in
+let updated_time = state.time_remaining -. 1. /. 60. in
 let time_remaining =
  if updated_time < 0. then
    0.
@@ -591,9 +569,9 @@ in
  (* Ball physics. *)
  let ball = Ball.step state.ball in
  (* Player-ball collisions *)
- let ball = do_collision ball p1_x state.p1_x p1_y.y
+ let ball = do_collision ball p1_x state.p1_x p1_y.y state
  in
- let ball = do_collision ball p2_x state.p2_x p2_y.y
+ let ball = do_collision ball p2_x state.p2_x p2_y.y state
  in
  let p1_score, p2_score, ball =
  match Game.detect_goal ball with
@@ -612,13 +590,31 @@ in
 
 
 let update computer state= (
+ (* Process audio before phase handling so mute also works in menus and while paused.
+    Music credits: 8BitUzz, https://www.youtube.com/watch?v=DiyirqRmeCY *)
+ load_music_once ();
+ let m_down = Set_.mem "m" computer.keyboard.keys in
+ let m_pressed = m_down && not !m_was_down in
+ m_was_down := m_down;
+ let state = {
+   state with
+   audio_muted =
+     if m_pressed then not state.audio_muted
+     else state.audio_muted;
+ } in
+ (if state.audio_muted then
+    Audio.stop "background"
+  else
+    match !background_music with
+    | Some music -> Audio.loop "background" music
+    | None -> ());
  let space_pressed =
    computer.keyboard.kspace && not state.space_down
  in
  match state.game_phase with
  | Main -> (
      if space_pressed then
-       {(reset_game Playing) with space_down = true}
+       {(reset_game Playing state) with space_down = true}
      else
        { state with space_down = computer.keyboard.kspace }
  )
@@ -655,9 +651,9 @@ let update computer state= (
  )
  | End -> (
    if space_pressed then
-     {(reset_game Playing) with space_down = true}
+     {(reset_game Playing state) with space_down = true}
    else if computer.keyboard.kenter then
-     reset_game Main
+     reset_game Main state
    else
      { state with space_down = computer.keyboard.kspace }
  )
