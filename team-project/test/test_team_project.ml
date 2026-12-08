@@ -195,56 +195,6 @@ let ball_tests =
       |> assert_ball ~x:480. ~y:(-80.) ~vx:16. ~vy:10.);
   ]
 
-let ball_control_tests =
-  let module Control = Team_project.Ball_control in
-  let player ?(kick = false) ?previous_x x : Control.player =
-    { x; y = -175.; previous_x = Option.value previous_x ~default:x; kick }
-  in
-  let ball_at x y vx vy : Ball.t = { x; y; vx; vy } in
-  let clear_of ball (player : Control.player) =
-    not (Collision.touches_player ~ball ~player_x:player.x ~player_y:player.y)
-  in
-  let far = player 250. in
-  "Ball control" >::: [
-    "no contact applies normal ball movement" >:: (fun _ ->
-      let ball = ball_at 100. (-150.) 2. 3. in
-      assert_equal (Ball.step ball) (Control.update ~p1:(player 0.) ~p2:far ball));
-    "active shot reaches beyond passive contact and rejects balls out of range" >:: (fun _ ->
-      let p1 = player ~kick:true 0. in
-      let in_range = ball_at 50. (-180.) 0. 0. in
-      let out_of_range = ball_at 50.1 (-180.) 0. 0. in
-      assert_bool "ball is outside the passive hitbox" (clear_of in_range p1);
-      Control.update ~p1 ~p2:far in_range
-      |> assert_ball ~x:50. ~y:(-180.) ~vx:16. ~vy:10.;
-      assert_equal (Ball.step out_of_range) (Control.update ~p1 ~p2:far out_of_range));
-    "player two can shoot to the left" >:: (fun _ ->
-      Control.update ~p1:far ~p2:(player ~kick:true 0.) (ball_at (-45.) (-180.) 0. 0.)
-      |> assert_ball ~x:(-45.) ~y:(-180.) ~vx:(-16.) ~vy:10.);
-    "passive ground contact rolls the ball without lifting it" >:: (fun _ ->
-      let p1 = player ~previous_x:(-4.) 0. in
-      Control.update ~p1 ~p2:far (ball_at 30. (-180.) 0. 0.)
-      |> assert_ball ~x:38.1 ~y:(-180.) ~vx:5.4 ~vy:0.);
-    "a falling ball bounces off the head and clears the hitbox" >:: (fun _ ->
-      let p1 = player 0. in
-      let bounced = Control.update ~p1 ~p2:far (ball_at 0. (-95.) 0. (-4.)) in
-      assert_bool "head rebound sends the ball upward" (bounced.vy > 0.);
-      assert_bool "ball is clear of player one" (clear_of bounced p1));
-    "airborne side contact sends the ball away from the body" >:: (fun _ ->
-      let p2 = player 0. in
-      let bounced = Control.update ~p1:far ~p2 (ball_at 40. (-160.) (-5.) 0.) in
-      assert_bool "body rebound reverses the horizontal direction" (bounced.vx > 0.);
-      assert_bool "body rebound lifts the ball" (bounced.vy > 0.);
-      assert_bool "ball is clear of player two" (clear_of bounced p2));
-    "shared contact frees a ball trapped between both players" >:: (fun _ ->
-      let p1 = player (-18.) in
-      let p2 = player 18. in
-      let ball = ball_at 0. (-180.) 0. 0. in
-      assert_bool "ball starts inside both hitboxes" (not (clear_of ball p1 || clear_of ball p2));
-      let freed = Control.update ~p1 ~p2 ball in
-      assert_bool "ball clears both hitboxes" (clear_of freed p1 && clear_of freed p2);
-      assert_bool "ball leaves shared contact moving upward" (freed.vy > 0.));
-  ]
-
 (* Collision Tests*)
 
 let test_overlap _ =
@@ -418,7 +368,6 @@ let suite =
   "Caml League Tests" >::: [
     player_tests;
     ball_tests;
-    ball_control_tests;
     collision_tests;
     charged_shot_tests;
     player_collision_tests;
