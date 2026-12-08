@@ -18,7 +18,6 @@ type phase = Main | Playing | End
 
 type outcome = Red | Blue | Draw
 
-
 type model = {
   p1_x : float;
   p2_x : float;
@@ -37,7 +36,6 @@ type model = {
   p1_charge : int;
   p2_charge : int;
 }
-
 
 let initial_state = {
  p1_x = -250.;
@@ -58,12 +56,12 @@ let initial_state = {
   p2_charge = 0;
 }
 
-
+(**[reset_game phase state] resets the game with phase as the new state*)
 let reset_game phase state = {
  initial_state with game_phase = phase; audio_muted = state.audio_muted
 }
 
-
+(**[sector color radius degree] draws in a sector of a circle with the corresponding radius, color, radius*)
 let sector color radius degree = (
 let arc =
   List.init (int_of_float degree + 1) (fun i ->
@@ -73,9 +71,9 @@ in
 polygon color ((0., 0.) :: arc)
 )
 
-
 let sky_color = rgb 2 142 201
 let field_color = rgb 63 155 11
+
 let ball_shape = (group [
   circle white 20.;
 
@@ -105,7 +103,7 @@ let ball_shape = (group [
 ]
 )
 
-
+(**[lights dx dy] draws a light sprite and moves horizontally by dx and vertically by dy*)
 let lights dx dy= ( group [
 rectangle (rgb 45 45 45) 145. 65.;
 group (
@@ -121,7 +119,7 @@ group (
 ] |> move dx dy
 )
 
-
+(**[scoreboard p1_score p2_score] draws a scoreboard sprites with corresponding scores for player 1 and 2*)
 let scoreboard p1_score p2_score = ( group [
  rectangle (rgb 45 45 45 ) 325. 180.;
  rectangle (rgb 20 20 20) 60. 100. |> move_left 75.;
@@ -140,7 +138,7 @@ let scoreboard p1_score p2_score = ( group [
  ] |> move_up 150.
 )
 
-
+(**[verti_net dx dy height width color] draws a vertical lines and moves horizontally by dx and vertically by dy*)
 let verti_net dx dy height width color = (
  group (
  List.init 5 (fun i ->
@@ -152,7 +150,7 @@ let verti_net dx dy height width color = (
  );
 )
 
-
+(**[hori_net dx dy height width color] draws a horizontal lines and moves horizontally by dx and vertically by dy*)
 let hori_net dx dy height width color = (
  group (
  List.init 7 (fun i ->
@@ -164,7 +162,6 @@ let hori_net dx dy height width color = (
  );
 )
 
-
 let back_post = ( group [
  hori_net (-470.) (-185.) (2.) (100.) (rgb 230 245 230);
  rectangle (rgb 125 145 125) 20. 175. |> move (-425.) (-115.);
@@ -174,7 +171,6 @@ let back_post = ( group [
  rectangle (rgb 125 145 125) 20. 175. |> move (425.) (-115.);
  ]
 )
-
 
 let front_post = (group [
  verti_net (-510.) (-115.) (165.) (2.) white;
@@ -190,7 +186,7 @@ let front_post = (group [
  ]
 )
 
-
+(**[cloud dx dy] draws a cloud sprite and moves horizontally by dx and vertically by dy*)
 let cloud dx dy = (group [
  circle white 50.;
  circle white 30. |> move_left 40.;
@@ -199,7 +195,7 @@ let cloud dx dy = (group [
 ] |> move dx dy
 )
 
-
+(**[choose_color ()] chooses a random color 10% of the time, red and blue 45% of the time*)
 let choose_color () = (
 let n = Random.int 100 in
 if n < 45 then red
@@ -211,6 +207,7 @@ else (
 )
 
 
+(**[npc color dx dy cycle time] draws an npc sprite with the corresponding coordinates, color, and movement cycle*)
 let npc color dx dy cycle time = (
 group [
   circle (rgb 35 35 35) 10. |> move_down 10.;
@@ -220,14 +217,13 @@ group [
 |> move dx (dy +. (wave 0. 6. cycle time))
 )
 
-
 let crowd_colors = (
 Array.init 100 (fun i ->
   choose_color ()
 )
 )
 
-
+(**[make_crowd height] provides crowd information with a corresponding height, with 70% of row filled on average*)
 let make_crowd height = (
  Array.init 35 (fun i ->
   let x = -480. +. float_of_int i *. 28. in
@@ -238,11 +234,10 @@ let make_crowd height = (
 )
 )
 
-
 let back_crowd = make_crowd 15.
 let front_crowd = make_crowd (-25.)
 
-
+(**[crowd_row crowd time] draws a crowd based on the crowd information*)
 let crowd_row crowd time = (
 Array.to_list (Array.map (fun (x, y, visible, color, cycle) ->
   if visible then
@@ -252,7 +247,7 @@ Array.to_list (Array.map (fun (x, y, visible, color, cycle) ->
 ) crowd)
 )
 
-
+(**[crowd_row height time] draws a crowd standing*)
 let crowd_stand height time = (
 group [
   rectangle (rgb 0 0 0) 1000. 95.;
@@ -263,7 +258,7 @@ group [
 |> move 0. height
 )
 
-
+(**[player color side] draws a player sprite based on color and side*)
 let player color side =
  group [
    rectangle color 36. 52.;
@@ -278,6 +273,7 @@ let direction left right =
  else if left then Player.Left
  else Player.Right
 
+ (**[shot_charge_bar color x charge] draws the shot charge bar sprite based on the charge and color*)
 let shot_charge_bar color x charge =
   if charge = 0 then []
   else
@@ -287,14 +283,14 @@ let shot_charge_bar color x charge =
     [ rectangle black (width +. 4.) 8. |> move x y;
       rectangle color fill 4. |> move (x -. (width -. fill) /. 2.) y ]
 
-
+(**[format_time remaining] formats the time string*)
 let format_time remaining =
  let total_seconds = int_of_float (ceil remaining) in
  let minutes = total_seconds / 60 in
  let seconds = total_seconds mod 60 in
  Printf.sprintf "%d:%02d" minutes seconds
 
-
+(**[main_menu computer state] draws the main menu*)
 let main_menu computer state = (
  [rectangle sky_color 1000. 600.;
  cloud (-400.) 180. |> scale 1.3;
@@ -351,7 +347,7 @@ let main_menu computer state = (
 ]
 )
 
-
+(**[trophy dx dy] draws a trophy sprite and moves horizontally by dx and vertically by dy*)
 let trophy dx dy= (
  group
  [
@@ -371,7 +367,7 @@ let trophy dx dy= (
  ]
 )
 
-
+(**[end_menu computer state] draws the end menu*)
 let end_menu computer state = (
  let p1_score = state.p1_score in
  let p2_score = state.p2_score in
@@ -434,9 +430,7 @@ let end_menu computer state = (
 )
 
 
-(* Show players and ball with update, this is the new version of the
-Original Scene *)
-
+(**[game_scene computer state] draws the main playing scene*)
 let game_scene computer state = (
  let p1_score = state.p1_score in
  let p2_score = state.p2_score in
@@ -508,7 +502,7 @@ let game_scene computer state = (
  @ shot_charge_bar red state.p2_x state.p2_charge
 )
 
-
+(**[scene computer state] draws the correct scene depending on the game phase*)
 let scene computer state = (
  match state.game_phase with
  | Main -> main_menu computer state
@@ -544,6 +538,7 @@ let load_music_once () =
   )
 
 
+(**[update_helper computer state] updates the state specifically in the [Playing] phase*)
 let update_helper computer state = (
 (* Timer *)
 let updated_time = state.time_remaining -. 1. /. 60. in
@@ -649,7 +644,7 @@ in
     p2_charge;}
 )
 
-
+(**[update computer state] updates the state based on the corresponding game phase*)
 let update computer state= (
  (* Process audio before phase handling so mute also works in menus and while paused.
     Music credits: 8BitUzz, https://www.youtube.com/watch?v=DiyirqRmeCY *)
