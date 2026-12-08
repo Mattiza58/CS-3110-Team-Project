@@ -313,7 +313,7 @@ let main_menu computer state = (
   |> move_down 70.;
   group
    [words green "Controls: ";
-   words white "Movement: WAD/Left | Right/Left/Up Arrow Keys"
+   words white "Movement: WAD | Right/Left/Up Arrow Keys"
    |> move_down 22.;
    words white "Kick: S | Down Arrow"
    |> move_down 44.;
@@ -472,7 +472,7 @@ let game_scene computer state = (
   |> move_down 70.;
   group
    [words green "Controls: ";
-   words white "Movement: WAD | Left/Right/Left/Up Arrow Keys"
+   words white "Movement: WAD | Right/Left/Up Arrow Keys"
    |> move_down 22.;
    words white "Kick: S | Down Arrow"
    |> move_down 44.;
