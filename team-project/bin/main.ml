@@ -30,7 +30,7 @@ type model = {
   is_rotating : bool;
   ball_v : float;
   time_remaining : float;
-  audio_muted: bool;<
+  audio_muted: bool;
   game_phase : phase;
   paused : bool;
   space_down : bool;
